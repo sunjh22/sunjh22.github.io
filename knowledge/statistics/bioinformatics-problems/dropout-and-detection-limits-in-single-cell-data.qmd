@@ -1,0 +1,49 @@
+---
+title: "Dropout and Detection Limits in Single-Cell Data"
+description: "Interpret zero UMI counts with a sampling model, distinguish detection from expression, and check sensitivity across biological replicates."
+author: "Jiahong Sun"
+date: "2026-11-29"
+date-modified: "2026-11-29"
+categories: [Statistics, Bioinformatics, Single-cell]
+toc: true
+number-sections: true
+draft: false
+---
+
+A zero in a single-cell RNA-seq count matrix means that the pipeline assigned no observed molecules for that gene to that barcode. The cell may have had no transcripts, or its transcripts may have gone unobserved during capture, library preparation, sequencing, or read assignment. Here, *dropout* refers to the latter case, where a gene's transcripts were present in the cell but escaped observation. A positive count can also come from ambient RNA. Interpret both outcomes in the context of the assay, cell-calling rules, and biological question.
+
+## From molecules to a detection probability
+
+Suppose a cell contains $M$ molecules of a gene and each has an independent effective probability $q$ of contributing one observed unique molecular identifier (UMI). In this idealized model,
+
+$$
+Y\mid M,q\sim\operatorname{Binomial}(M,q),
+\qquad
+P(Y=0\mid M,q)=(1-q)^M.
+$$
+
+For $q=0.1$ and $M=5$, the probability of a zero is about 59%. If we define an operational detection limit as the number of molecules needed for at least 95% probability of observing one or more, it is $\lceil\log(0.05)/\log(1-q)\rceil=29$ molecules under these assumptions. The detection curve changes with capture efficiency, depth, gene, and assay. A 95% detection point is a probabilistic sensitivity benchmark.
+
+If $M\sim\operatorname{Poisson}(\lambda)$, independent thinning gives $Y\sim\operatorname{Poisson}(q\lambda)$. Detection probability is then $1-e^{-q\lambda}$. Two groups with the same $\lambda=5$ and effective observation probabilities of 0.1 and 0.2 would show detection rates of about 39% and 63%, respectively. This comparison illustrates how measurement can shift a detection contrast even when underlying expression is identical. Sequencing more deeply can recover additional molecules already represented in a library. Molecules lost before library construction are beyond the reach of deeper sequencing.
+
+## When a count model already predicts many zeros
+
+For a [negative binomial count model](../probability-randomness/negative-binomial-distribution-and-overdispersion.qmd) with mean $\mu$ and variance $\mu+\alpha\mu^2$, the predicted zero probability is $(1+\alpha\mu)^{-1/\alpha}$ for $\alpha>0$. For example, $\mu=0.5$ and $\alpha=1$ predict about 67% zeros. In a zero-inflated model with extra-zero probability $\pi$, the predicted probability is $\pi+(1-\pi)P_{\mathrm{count}}(Y=0)$. The term *zero inflation* describes excess relative to a specified baseline. The fitted $\pi$ alone cannot determine which zeros came from technical loss or biological absence. Omitted variation in cell state, depth, or sample quality can also make a baseline predict too few zeros.
+
+Technical controls examined by Svensson showed that ordinary count sampling can account for zeros in droplet UMI data. Assess the chosen baseline on the protocol and biological samples at hand, including its predicted zero rate conditional on depth and cell type. For droplet data, distinguish gene detection within retained cells from cell calling itself. EmptyDrops uses a barcode's expression profile to assess departures from ambient RNA, which can help retain cells with low total RNA. [Svensson (2020)](https://doi.org/10.1038/s41587-019-0379-5), [Lun et al. (2019)](https://doi.org/10.1186/s13059-019-1662-y).
+
+## Match the analysis to the question
+
+Suppose each donor contributes a control and treated aliquot, with conditions distributed across processing batches. For a defined cell type and gene, choose an outcome before modeling. A difference in the probability of observing at least one UMI at a common measurement setting targets **differential detection**. A normalized count contrast targets **mean abundance on the assay's expression scale**. A [hurdle model](../probability-randomness/zero-inflated-and-hurdle-distributions.qmd) can additionally estimate the shift in positive values among detected cells. That positive component conditions on a subset whose membership can change with treatment and sensitivity.
+
+The aliquot is the treatment-assigned unit and the donor is the independent biological replicate for generalizing the paired contrast. Cells are subsamples within each aliquot. Repeat libraries from one aliquot measure technical reproducibility. For differential detection, one option is to count the number of positive cells and retained cells per donor, condition, and cell type. Fit a paired model that accommodates extra-binomial variation, or summarize paired donor-level differences with uncertainty across donors. For mean abundance, [pseudobulk inference](pseudobulk-inference.qmd) sums raw counts for the gene within each sample and cell type, keeping observed zero counts in the analysis. A sample with zero retained cells of that type supplies no within-type expression measurement.
+
+MAST models detection and positive expression in two components and uses the fraction of genes detected per cell as a covariate. If treatment affects total RNA or drives a broad expression shift, conditioning on this fraction can change the biological estimand. Compare models with and without the adjustment when both targets are relevant, and preserve [donor-aware inference](single-cell-differential-expression-models.qmd) in either case. [Finak et al. (2015)](https://doi.org/10.1186/s13059-015-0844-5).
+
+## Diagnostics and interpretation
+
+1. Plot observed and predicted zero rates against the expected count or library size within the same cell type, stratified by donor and batch. Check whether a small number of shallow samples accounts for the apparent condition effect.
+2. Inspect retained cells and ambient profiles under plausible cell-calling and quality thresholds. For sequencing-depth sensitivity, downsample where comparable data permit and recompute the contrast. This probes sampling depth, while losses during capture require separate calibration.
+3. Report per-donor detection fractions, the modeled difference and its uncertainty, and the depth and filtering definitions. For a claim about the fraction of cells truly expressing a gene, seek independent calibration or an orthogonal assay with known detection characteristics.
+
+Changes in which cells pass detection and quality filters can also alter [estimated cell-type proportions](modeling-cell-type-proportions.qmd).

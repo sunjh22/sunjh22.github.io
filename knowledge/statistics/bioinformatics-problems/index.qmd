@@ -42,9 +42,11 @@ This level will connect statistical foundations to missing data, confounding, ba
 - [Cells, samples, and pseudoreplication](cells-samples-and-pseudoreplication.qmd)
 - [Single-cell differential-expression models](single-cell-differential-expression-models.qmd)
 - [Pseudobulk inference](pseudobulk-inference.qmd)
+- [Dropout and detection limits in single-cell data](dropout-and-detection-limits-in-single-cell-data.qmd)
+- [Modeling cell-type proportions](modeling-cell-type-proportions.qmd)
 
-Future notes will address single-cell detection and cell-type proportions,
-spatial-omics inference, meta-analysis, and reproducible statistical workflows.
+Future notes will address spatial-omics inference, meta-analysis, and
+reproducible statistical workflows.
 
 - [Advanced Modeling](../advanced-modeling/index.qmd)
 - [Statistics overview](../index.qmd)

@@ -1,0 +1,57 @@
+---
+title: "Modeling Cell-Type Proportions"
+description: "Estimate sample-level changes in recovered cell composition using replicated designs, overdispersed counts, and interpretable contrasts."
+author: "Jiahong Sun"
+date: "2026-11-29"
+date-modified: "2026-11-29"
+categories: [Statistics, Bioinformatics, Single-cell]
+toc: true
+number-sections: true
+draft: false
+---
+
+Single-cell composition analysis asks whether the distribution of recovered cell types differs across conditions. Each sample provides a vector of cell-type counts and a denominator. A condition contrast among retained immune cells, for example, answers a different question from the same contrast among all retained cells from a tissue. Define the denominator and annotation resolution before fitting.
+
+## The observation process and the target
+
+Let $A_{sk}$ be the abundance of type $k$ in biological sample $s$, and let $r_{sk}$ represent its probability of being recovered and retained. With correct labels and independent type-specific recovery, the expected type fraction for a recovered cell is
+
+$$
+p_{sk}=\frac{r_{sk}A_{sk}}{\sum_j r_{sj}A_{sj}}.
+$$
+
+This ratio is invariant to multiplying all $A_{sk}$ by the same factor. Type-specific recovery can also shift it while the tissue abundances stay fixed. For example, if types A and B have tissue counts $(40,60)$ in one condition and $(40,160)$ in the other, equal recovery yields fractions of A of 40% and 20%. An estimated decrease of 20 percentage points can therefore be explained entirely by expansion of B. Claims about absolute abundance need a calibrated denominator on a tissue or volume scale and evidence about recovery, such as independent counts or imaging.
+
+For a donor-level comparison, a typical estimand is the difference in average recovered proportions between conditions in the target donor population. In a paired design, this is the average within-donor change. A different estimand is the treatment effect on the log ratio of a type's proportion to that of a reference type. State the target alongside the estimate, since a percentage-point change and a reference-relative coefficient have different meanings. [Compositional data and the simplex](compositional-data-and-the-simplex.qmd) develops the constraint behind these contrasts.
+
+## From counts to between-sample inference
+
+Complete a sample-by-type table, recording zero counts for eligible types that were unobserved and retaining each sample's total $n_s$. Flag failed samples separately. With a paired perturbation of donor aliquots, aliquots receive treatment and donors provide independent biological replication. Repeated libraries from the same aliquot are technical replicates. Cells improve measurement within the sample. Multiplex and balance conditions across runs where possible, and retain pairing or repeated-measure structure in the design. See [statistical design of single-cell experiments](statistical-design-of-single-cell-experiments.qmd) and [cells, samples, and pseudoreplication](cells-samples-and-pseudoreplication.qmd).
+
+Conditional on a sample's probability vector $\mathbf p_s$ and total $n_s$, a baseline model for the counts $\mathbf Y_s$ is [multinomial](../probability-randomness/categorical-and-multinomial-distributions.qmd). If $Y_{sk}$ is the count for one type, the variance of its observed fraction across samples with a common $n$ decomposes as
+
+$$
+\operatorname{Var}(Y_{sk}/n)
+  =\operatorname{E}\{p_{sk}(1-p_{sk})/n\}+\operatorname{Var}(p_{sk}).
+$$
+
+The first term shrinks with deeper cell sampling. The second captures between-sample variation in the probabilities and persists even when each composition is measured precisely. A comparison that pools every cell by condition ignores this variation and gives greater influence to donors with more recovered cells.
+
+| Approach | Target and assumptions |
+|---|---|
+| Sample-level proportion regression | Fit a contrast to one proportion per sample and type, with pairing and covariates where appropriate. Propeller applies a variance-stabilizing transformation and borrows information across cell types to estimate variances. Report the tested scale and show sample-level differences on the original scale. |
+| Beta-binomial regression | Model $Y_{sk}$ conditional on $n_s$ for a selected type versus all other types. The beta layer allows extra-binomial variation across samples. A logit coefficient represents a change in odds for that type relative to the remainder. Add donor structure for dependent samples. |
+| Joint compositional regression | Fit the count vector using a [Dirichlet-multinomial](../probability-randomness/dirichlet-multinomial-distribution.qmd) or another overdispersed multivariate model. A reference-based model estimates relative shifts jointly. Reference stability and adequate representation matter for interpreting named type effects. |
+
+Propeller exemplifies the transformed-proportion approach. Its paper also evaluates beta-binomial models. [Phipson et al. (2022)](https://doi.org/10.1093/bioinformatics/btac582).
+
+### A joint Bayesian example
+
+scCODA uses a Dirichlet-multinomial likelihood conditional on the sample totals. It models the log concentration parameters using type-specific intercepts and covariate effects. A continuous approximation to a spike-and-slab prior regularizes the condition effects, with effects for a reference type fixed at zero. The posterior is explored using Hamiltonian Monte Carlo, and inclusion probabilities summarize support for type-specific shifts relative to the reference under the model. The paper describes a model-based rule for selecting credible effects at an approximate posterior expected false discovery rate. Assess sampling with trace plots and effective sample sizes. For a [posterior predictive check](../advanced-modeling/posterior-predictive-checks.qmd), simulate count vectors at the observed sample totals and compare rare-type zero frequencies, within-condition variability, and co-movement of types with the observed data. [Büttner et al. (2021)](https://doi.org/10.1038/s41467-021-27150-6).
+
+## Sensitivity and reporting
+
+- Plot proportions and totals per sample, connecting paired observations. Refit after removing an influential donor to assess how much the estimate depends on that sample. For small or unbalanced studies, report the number of donors supporting each contrast.
+- Inspect rare-type counts and annotation uncertainty. Under binomial sampling at $p=0.005$, a sample with 100 cells has about a 61% chance of observing no cells of that type. Check results under a defensible coarser annotation, a common quality filter, or a different plausible reference. Changing the denominator or reference changes the estimand and should accompany the reported result.
+- Check whether batch, viability, dissociation, or cell calling accounts for apparent shifts. Gene-level [detection limits](dropout-and-detection-limits-in-single-cell-data.qmd) can affect marker-based labels and retention. Compare with independent markers or measurements when an annotation or recovery shift could explain the result.
+- Report the denominator, sample counts, model scale, effect and uncertainty, and multiplicity procedure for the family of type-level tests. Interpret a statistically supported contrast as a change in recovered composition on the specified scale. Relate it to tissue expansion, depletion, or altered recovery using design information and orthogonal evidence.
