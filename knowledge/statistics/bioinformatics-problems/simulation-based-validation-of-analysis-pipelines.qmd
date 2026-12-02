@@ -1,0 +1,111 @@
+---
+title: "Simulation-Based Validation of Analysis Pipelines"
+description: "Use known truth, realistic study designs, and Monte Carlo uncertainty to assess omics pipeline performance."
+author: "Jiahong Sun"
+date: "2026-12-02"
+date-modified: "2026-12-02"
+categories: [Statistics, Bioinformatics, Simulation]
+toc: true
+number-sections: true
+draft: false
+---
+
+# Define the Claim and the Known Truth
+
+A simulation study generates whole datasets under specified conditions, runs the
+analysis on each dataset, and measures its behavior against known truth.
+Morris, White, and Crowther organize the plan around aims, data-generating
+mechanisms, estimands, methods, and performance measures (ADEMP). A useful aim
+names a decision, such as whether the planned RNA-seq workflow controls false
+discoveries and has adequate sensitivity for two-fold changes at the intended
+sample size. [Morris et al. (2019)](https://onlinelibrary.wiley.com/doi/full/10.1002/sim.8086)
+
+Specify truth on the same scale as the estimand. In bulk RNA-seq, a normalized
+gene-level log2 fold change for assayed tissue can differ from a change in
+absolute RNA per cell. If a scenario models a change in total RNA output, define
+the reference scale and whether external measurements such as spike-ins enter
+the workflow. A mismatch in scale can look like estimator bias.
+
+# Simulate the Experiment and Its Analysis
+
+Consider 12 mice randomized to treatment or vehicle, balanced within two
+library preparation batches. Each mouse is an experimental unit and contributes
+one biological replicate. If the workflow starts from lane counts, generate
+one library count vector per mouse and split its counts across two technical
+lanes, then let the workflow aggregate them. If it starts with a count matrix,
+supply one column per mouse. The latter design validates the steps from counts
+onward.
+
+For a baseline scenario, generate gene $g$'s count in mouse $i$ using
+
+$$
+Y_{gi}\sim \operatorname{NB}(\mu_{gi},\phi_g), \qquad
+\log_2 \mu_{gi}=\log_2 s_i+a_g+b_g x_i+c_g z_i,
+\qquad
+\operatorname{Var}(Y_{gi})=\mu_{gi}+\phi_g\mu_{gi}^2 .
+$$
+
+Here $s_i>0$ is relative library size, $a_g$ is baseline log2 expression, and
+$x_i$ and $z_i$ encode treatment and batch as 0 or 1. The true treatment
+log2 fold change at fixed batch is $b_g$ and the batch effect is $c_g$.
+Use baseline means and dispersions spanning those in a pilot or reference
+dataset. With a stable reference scale, the baseline model follows the core
+count assumptions used by DESeq2. Run the actual workflow, including
+normalization, dispersion estimation, filtering, and multiple testing.
+Keep true effects, size factors, and dispersions available for scoring.
+[Love et al. (2014)](https://link.springer.com/article/10.1186/s13059-014-0550-8)
+
+Use an all-null scenario to check false discoveries without signals.
+In mixed-null scenarios keep most $b_g$ at zero and vary the size and direction
+of true changes to assess sensitivity and FDR together. Stress the baseline
+with realistic depth variation, smaller samples, and shared sample effects
+that correlate genes. Limited treatment overlap across batches can make
+adjusted estimates imprecise. Complete confounding should trigger a
+nonidentifiable-contrast error. Use deterministic fixtures with a known
+contrast sign or an invalid manifest to test code paths that aggregate
+performance measures can miss.
+
+# Score Whole Datasets and Report Precision
+
+For repetition $r$, let $R_r$ be the number of discoveries and $V_r$ the
+number with $b_g=0$. The false discovery proportion is $Q_r=V_r/\max(R_r,1)$.
+For $B$ independent simulated datasets, estimated FDR and its Monte Carlo
+standard error are
+
+$$
+\widehat{\mathrm{FDR}}=\frac{1}{B}\sum_{r=1}^B Q_r,\qquad
+\widehat{\operatorname{SE}}_{\mathrm{MC}}
+=\frac{\operatorname{sd}(Q_1,\ldots,Q_B)}{\sqrt{B}} .
+$$
+
+The standard error uses datasets as the unit because genes within a dataset
+share samples, normalization, and multiple testing. Under the global null,
+each $Q_r$ is an indicator of any discovery. For example, 100 datasets with a
+discovery in 2,000 all-null repetitions give an estimated FDR of 0.05 and a
+Monte Carlo SE of about 0.0049. An approximate 95% Monte Carlo interval
+spans 0.040 to 0.060, so the point estimate leaves uncertainty about calibration
+near 0.05. Choose $B$ to achieve precision appropriate to the decision.
+[Morris et al. (2019)](https://onlinelibrary.wiley.com/doi/full/10.1002/sim.8086)
+
+Measure sensitivity as called alternatives divided by all true alternatives
+per dataset, including filtered alternatives in the denominator. Stratify by
+true effect and baseline abundance. Report bias and interval coverage for
+specified targets along with the fraction that produced a usable estimate or
+interval. Report failures separately from valid runs with zero discoveries
+and identify performance summaries that condition on successful runs. For
+method comparisons, use the same datasets and compute the Monte Carlo SE of
+the mean paired difference from the per-dataset differences.
+
+# Interpret Performance Within the Scenarios
+
+Archive scenario parameters, code, replicate seeds or streams, per-run
+outputs, and errors alongside the pipeline version. Report which input layer
+was simulated and where performance degraded. FDR and sensitivity describe
+statistical performance under the tested designs and noise conditions.
+Biological claims about treatment response depend on experimental controls,
+the measured tissue, and evidence from real biological replicates.
+
+- [Reproducible statistical workflows](reproducible-statistical-workflows.qmd)
+- [Monte Carlo estimation and uncertainty](../statistical-inference/monte-carlo-estimation-and-uncertainty.qmd)
+- [Experimental design for omics studies](experimental-design-for-omics-studies.qmd)
+- [Return to Real Bioinformatics Problems](index.qmd)

@@ -44,9 +44,10 @@ This level will connect statistical foundations to missing data, confounding, ba
 - [Pseudobulk inference](pseudobulk-inference.qmd)
 - [Dropout and detection limits in single-cell data](dropout-and-detection-limits-in-single-cell-data.qmd)
 - [Modeling cell-type proportions](modeling-cell-type-proportions.qmd)
+- [Reproducible statistical workflows](reproducible-statistical-workflows.qmd)
+- [Simulation-based validation of analysis pipelines](simulation-based-validation-of-analysis-pipelines.qmd)
 
-Future notes will address spatial-omics inference, meta-analysis, and
-reproducible statistical workflows.
+Future notes will address spatial-omics inference and meta-analysis.
 
 - [Advanced Modeling](../advanced-modeling/index.qmd)
 - [Statistics overview](../index.qmd)

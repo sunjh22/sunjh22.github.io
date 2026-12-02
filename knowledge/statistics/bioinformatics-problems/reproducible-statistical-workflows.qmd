@@ -1,0 +1,93 @@
+---
+title: "Reproducible Statistical Workflows"
+description: "Record the study design, data provenance, and computational steps needed to regenerate an omics analysis."
+author: "Jiahong Sun"
+date: "2026-12-02"
+date-modified: "2026-12-02"
+categories: [Statistics, Bioinformatics, Reproducibility]
+toc: true
+number-sections: true
+draft: false
+---
+
+# What a Reproducible Run Establishes
+
+A workflow is computationally reproducible when an analyst can regenerate its
+outputs from the same input data, analysis specification, and computational
+environment. Define what agreement means. Sample identifiers, exclusions, and
+integer counts should agree exactly. Floating-point estimates may agree within
+a documented tolerance across platforms. If a small numerical difference changes
+a reported discovery, record that change explicitly.
+
+Independent replication asks whether the biological finding holds in newly
+sampled units. A repeatable workflow can still use an inappropriate model.
+Assess statistical performance with
+[simulation-based validation](simulation-based-validation-of-analysis-pipelines.qmd)
+and evaluate generalizability with an independent study where feasible.
+
+# Preserve the Design Alongside the Code
+
+Suppose 12 mice are independently assigned to a compound or vehicle, six per
+group, with both conditions represented in each of two library preparation
+batches. Each mouse contributes one tissue sample and one RNA-seq library,
+sequenced across two lanes. Each mouse is an experimental unit and supplies one
+biological replicate. The lanes are technical partitions of the same library.
+Aggregate compatible lane-level counts for each library before sample-level
+inference. Verify the aggregation against the library manifest and lane totals.
+
+The estimand is the batch-adjusted treatment-versus-vehicle log2 fold change
+in normalized expression for each gene in the assayed tissue. A
+[negative binomial model](negative-binomial-differential-expression-models.qmd)
+with additive batch and condition terms estimates that contrast. Check that the
+observed design matrix has full rank and use vehicle as the reference. The
+estimate describes a relative expression change in the tissue. An altered
+mixture of cell types could contribute to that change, so localization to a
+specific cell type requires additional evidence.
+
+The manifest should link each lane, library, and sample to its mouse and record
+condition and batch. Save the final sample list, exclusions and their reasons,
+design matrix, and tested contrast. These records let a reviewer check the
+analyzed units against the randomized design even when the model fits
+successfully. See [experimental design](experimental-design-for-omics-studies.qmd)
+and [biological versus technical replication](biological-versus-technical-replication.qmd).
+
+# Make the Path from Inputs to Results Auditable
+
+A versioned script or workflow can capture preprocessing, model fitting, and
+reporting in dependency order. Record the parameters, software versions,
+inputs, and intermediate outputs that let a reviewer trace each result.
+[Sandve et al. (2013)](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1003285)
+
+| Stage | Record for the rerun | Check at the boundary |
+|---|---|---|
+| Inputs | Accession versions or other stable identifiers, checksums, manifest, genome build, annotation release | Verify uniqueness and match count columns to the manifest by sample ID. |
+| Processing | Commands, tool versions, options, and lane aggregation rules | Record sample and gene totals at each filter. Preserve input files and write derived tables separately. |
+| Inference | Software environment, model, contrast, normalization, outlier rules, gene testing family, and multiplicity procedure | Check design rank, reference level, tested genes, and reasons for missing results. |
+| Reporting | Code revision, resolved configuration, run log, result tables, and report generation command | Rebuild plots and tables from the saved results and trace individual points to source rows. |
+
+For stochastic steps, record the random-number generator, seed or stream, and
+the parallel stream assignment when relevant. Key cached outputs to the inputs,
+code, configuration, and environment that produced them. For controlled-access
+data, record stable identifiers and the authorized access route. A synthetic
+fixture can exercise the public workflow and its input schema while authorized
+analysts rerun the original analysis.
+
+# Verify a Clean Rerun
+
+Rebuild in a fresh output directory from the recorded inputs. Use a small
+fixture with known expected behavior. Reordering manifest rows should leave
+keyed results unchanged. Providing two libraries for one mouse in a
+one-library-per-mouse design should trigger validation or the specified
+aggregation rule. On the full rerun compare the sample list, contrast
+direction, gene testing family, effect estimates, and adjusted $p$-values.
+Trace discrepancies to their earliest stage, since a final figure can hide a
+changed annotation, dropped sample, or reversed contrast.
+
+Version sensitivity analyses alongside the primary run. For example, check
+whether excluding an influential mouse changes the size or sign of a result
+and label that output as an influence analysis. Report the estimated effect
+and uncertainty, give the adjustment procedure and tested family, and tie the
+biological claim to the sampled tissue and population.
+[Interpreting fold changes, p-values, and FDR](interpreting-fold-changes-p-values-and-fdr.qmd)
+
+[Return to Real Bioinformatics Problems](index.qmd)
